@@ -147,18 +147,22 @@ export class BookShelf {
 
   /**
    * Finds a free name by adding a number: "Shop" -> "Shop (2)" -> "Shop (3)".
+   * This function is recursive: if a name is taken, it calls itself to try
+   * the next number, and it stops (the "base case") when a name is free.
    * @param name the name wanted
+   * @param number which try this is: 1 means the plain name, 2 means "name (2)", and so on
    * @returns the name, or the name with the first free number
    */
-  private uniqueName(name: string): string {
-    const used = this.books.map((b) => b.name.toLowerCase());
-    let candidate = name;
-    let number = 2;
-    while (used.includes(candidate.toLowerCase())) {
-      candidate = `${name} (${number})`;
-      number++;
+  private uniqueName(name: string, number = 1): string {
+    // The first try is the plain name; later tries add the number
+    const candidate = number === 1 ? name : `${name} (${number})`;
+    const taken = this.books.some((b) => b.name.toLowerCase() === candidate.toLowerCase());
+    // Base case: the name is free, so stop and return it
+    if (!taken) {
+      return candidate;
     }
-    return candidate;
+    // Recursive case: try again with the next number
+    return this.uniqueName(name, number + 1);
   }
 
   /**

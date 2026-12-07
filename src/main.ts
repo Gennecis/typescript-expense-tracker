@@ -6,8 +6,9 @@ import { ExpenseTracker } from "./tracker";
 import { CATEGORIES } from "./types";
 import type { Category, Expense } from "./types";
 import { toCents, formatCents } from "./money";
-import { saveData, loadData, isExpenseList, isCents } from "./storage";
-import { formatDate, monthName, today } from "./dates";
+import { saveData, loadData, isExpenseList, isBudget } from "./storage";
+import { formatDate, parseDate, periodLabel, today } from "./dates";
+import { attachDatePicker } from "./datepicker";
 
 /**
  * Finds an element on the page by its id. The generic <T> lets the caller
@@ -26,13 +27,18 @@ function getElement<T extends HTMLElement>(id: string): T {
 }
 
 // Typed references to every element the code uses
-const summaryMonth = getElement<HTMLSpanElement>("summary-month");
+const budgetTitle = getElement<HTMLHeadingElement>("budget-title");
+const budgetStats = getElement<HTMLDivElement>("budget-stats");
 const spentText = getElement<HTMLElement>("spent");
 const budgetText = getElement<HTMLElement>("budget");
 const remainingText = getElement<HTMLElement>("remaining");
 const budgetWarning = getElement<HTMLParagraphElement>("budget-warning");
 const budgetForm = getElement<HTMLFormElement>("budget-form");
-const budgetInput = getElement<HTMLInputElement>("budget-input");
+const budgetAmountInput = getElement<HTMLInputElement>("budget-amount");
+const budgetStartInput = getElement<HTMLInputElement>("budget-start");
+const budgetEndInput = getElement<HTMLInputElement>("budget-end");
+const budgetPreview = getElement<HTMLParagraphElement>("budget-preview");
+const removeBudgetButton = getElement<HTMLButtonElement>("remove-budget");
 const budgetError = getElement<HTMLParagraphElement>("budget-error");
 const formTitle = getElement<HTMLHeadingElement>("form-title");
 const expenseForm = getElement<HTMLFormElement>("expense-form");
@@ -55,7 +61,7 @@ const exportButton = getElement<HTMLButtonElement>("export-button");
 // Load saved data, falling back to an empty list and no budget
 const tracker = new ExpenseTracker(
   loadData(localStorage, "expenses", isExpenseList, []),
-  loadData(localStorage, "budget", isCents, 0),
+  loadData(localStorage, "budget", isBudget, null),
 );
 
 // The id of the expense being edited, or null when adding a new one
@@ -107,24 +113,74 @@ function selectedFilterCategory(): Category | "All" {
   return isCategory(value) ? value : "All";
 }
 
-/** Updates the budget card for the filtered month (or this month if none). */
+/** Updates the budget card: the period, spent, budget, remaining and warning. */
 function renderBudget(): void {
-  const month = filterMonth.value || today().slice(0, 7);
-  const spent = tracker.total(tracker.filter(month, "All"));
   const budget = tracker.getBudget();
 
-  summaryMonth.textContent = monthName(month);
-  spentText.textContent = formatCents(spent);
-  budgetText.textContent = budget > 0 ? formatCents(budget) : "Not set";
-  remainingText.textContent = budget > 0 ? formatCents(tracker.remaining(month)) : "-";
+  // With no budget, show only the heading and the form
+  if (budget === null) {
+    budgetTitle.textContent = "No budget set";
+    budgetStats.hidden = true;
+    budgetWarning.hidden = true;
+    removeBudgetButton.hidden = true;
+    return;
+  }
 
-  // Warn only when a budget is set and spending went over it
-  if (tracker.isOverBudget(month)) {
-    budgetWarning.textContent = `Over budget by ${formatCents(-tracker.remaining(month))}!`;
+  // After the null check above, TypeScript knows budget is a Budget here
+  budgetTitle.textContent = `Budget: ${periodLabel(budget.startDate, budget.endDate)}`;
+  budgetStats.hidden = false;
+  removeBudgetButton.hidden = false;
+  spentText.textContent = formatCents(tracker.spentInBudget());
+  budgetText.textContent = formatCents(budget.amountCents);
+  remainingText.textContent = formatCents(tracker.remaining());
+
+  // Warn when spending in the period went over the budget
+  if (tracker.isOverBudget()) {
+    budgetWarning.textContent = `Over budget by ${formatCents(-tracker.remaining())}!`;
     budgetWarning.hidden = false;
   } else {
     budgetWarning.hidden = true;
   }
+}
+
+/** Fills the budget form with the current budget, or empties it if there is none. */
+function fillBudgetForm(): void {
+  const budget = tracker.getBudget();
+  budgetAmountInput.value = budget === null ? "" : (budget.amountCents / 100).toFixed(2);
+  budgetStartInput.value = budget === null ? "" : formatDate(budget.startDate);
+  budgetEndInput.value = budget === null ? "" : formatDate(budget.endDate);
+  updateBudgetPreview();
+}
+
+/**
+ * Shows the period typed into the budget form in words, like
+ * "1 December 2026 to 31 May 2027 (182 days)", so the user can check it
+ * before saving. Shows a hint instead while the dates are not valid yet.
+ */
+function updateBudgetPreview(): void {
+  const startText = budgetStartInput.value.trim();
+  const endText = budgetEndInput.value.trim();
+  const startDate = parseDate(startText);
+  const endDate = parseDate(endText);
+
+  // Work out what to show, from "nothing typed yet" to "a valid period"
+  let message: string;
+  let isProblem = true;
+  if (startText === "" || endText === "") {
+    message = "Enter a start and an end date to see the period.";
+    isProblem = false;
+  } else if (startDate === null || endDate === null) {
+    message = "Type dates as DD/MM/YYYY, for example 01/12/2026.";
+  } else if (endDate < startDate) {
+    message = "The end date must be on or after the start date.";
+  } else {
+    message = `Period: ${periodLabel(startDate, endDate)}`;
+    isProblem = false;
+  }
+
+  budgetPreview.textContent = message;
+  // toggle adds the class when isProblem is true and removes it when false
+  budgetPreview.classList.toggle("problem", isProblem);
 }
 
 /**
@@ -230,7 +286,7 @@ function startEditing(expense: Expense): void {
   // Show kobo as naira, like 1250 -> "12.50"
   amountInput.value = (expense.amountCents / 100).toFixed(2);
   categorySelect.value = expense.category;
-  dateInput.value = expense.date;
+  dateInput.value = formatDate(expense.date);
   descriptionInput.value = expense.description;
 
   formTitle.textContent = "Edit expense";
@@ -244,7 +300,7 @@ function startEditing(expense: Expense): void {
 function stopEditing(): void {
   editingId = null;
   expenseForm.reset();
-  dateInput.value = today();
+  dateInput.value = formatDate(today());
   formTitle.textContent = "Add an expense";
   submitButton.textContent = "Add expense";
   cancelEditButton.hidden = true;
@@ -257,7 +313,7 @@ expenseForm.addEventListener("submit", (event) => {
 
   const amountCents = toCents(amountInput.value);
   const category = categorySelect.value;
-  const date = dateInput.value;
+  const date = parseDate(dateInput.value); // "07/12/2026" -> "2026-12-07"
   const description = descriptionInput.value.trim();
 
   // Check every field and show the first problem found
@@ -269,8 +325,8 @@ expenseForm.addEventListener("submit", (event) => {
     showError(formError, "Choose a category.");
     return;
   }
-  if (date === "") {
-    showError(formError, "Choose a date.");
+  if (date === null) {
+    showError(formError, "Enter the date as DD/MM/YYYY, for example 07/12/2026.");
     return;
   }
   if (description === "") {
@@ -278,8 +334,8 @@ expenseForm.addEventListener("submit", (event) => {
     return;
   }
 
-  // After the checks above, TypeScript knows amountCents is a number
-  // and category is a Category, so this object matches NewExpense
+  // After the checks above, TypeScript knows amountCents is a number,
+  // category is a Category and date is a string, so this object matches NewExpense
   const data = { amountCents, category, date, description };
   if (editingId === null) {
     tracker.add(data);
@@ -294,26 +350,44 @@ expenseForm.addEventListener("submit", (event) => {
 
 cancelEditButton.addEventListener("click", stopEditing);
 
-// Set or turn off the monthly budget
+// Update the period preview on every key press in either date box
+budgetStartInput.addEventListener("input", updateBudgetPreview);
+budgetEndInput.addEventListener("input", updateBudgetPreview);
+
+// Set the budget from the amount, start date and end date
 budgetForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  const text = budgetInput.value.trim();
 
-  // An empty box or 0 turns the budget off
-  if (text === "" || Number(text) === 0) {
-    tracker.setBudget(0);
-  } else {
-    const cents = toCents(text);
-    if (cents === null) {
-      showError(budgetError, "Enter a budget greater than ₦0, or 0 to turn it off.");
-      return;
-    }
-    tracker.setBudget(cents);
+  const amountCents = toCents(budgetAmountInput.value);
+  const startDate = parseDate(budgetStartInput.value);
+  const endDate = parseDate(budgetEndInput.value);
+
+  // Check every field and show the first problem found
+  if (amountCents === null) {
+    showError(budgetError, "Enter a budget greater than ₦0.");
+    return;
+  }
+  if (startDate === null || endDate === null) {
+    showError(budgetError, "Enter both dates as DD/MM/YYYY, for example 01/12/2026.");
+    return;
+  }
+  if (endDate < startDate) {
+    showError(budgetError, "The end date must be on or after the start date.");
+    return;
   }
 
+  tracker.setBudget({ amountCents, startDate, endDate });
   showError(budgetError, "");
-  budgetInput.value = "";
   save();
+  render();
+});
+
+// Remove the budget completely
+removeBudgetButton.addEventListener("click", () => {
+  tracker.setBudget(null);
+  showError(budgetError, "");
+  save();
+  fillBudgetForm();
   render();
 });
 
@@ -341,6 +415,11 @@ exportButton.addEventListener("click", () => {
 // Set up the page when it first loads
 fillCategoryOptions(categorySelect, false);
 fillCategoryOptions(filterCategory, true);
-dateInput.value = today();
+dateInput.value = formatDate(today());
+// Add the calendar icon to each date box
+attachDatePicker(dateInput);
+attachDatePicker(budgetStartInput);
+attachDatePicker(budgetEndInput);
+fillBudgetForm();
 filterMonth.value = today().slice(0, 7); // start by showing this month
 render();

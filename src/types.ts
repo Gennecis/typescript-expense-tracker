@@ -20,6 +20,16 @@ export interface Expense {
 }
 
 /**
+ * A spending limit for a period between two dates, for example
+ * 500,000 naira from 1 December 2026 to 31 May 2027.
+ */
+export interface Budget {
+  amountCents: number; // the limit in whole kobo
+  startDate: string; // the first day, written as "YYYY-MM-DD"
+  endDate: string; // the last day, written as "YYYY-MM-DD"
+}
+
+/**
  * An expense before it has an id. Omit<> builds a new type from Expense
  * with the "id" field removed, so the form does not have to invent one.
  */

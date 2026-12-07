@@ -84,22 +84,39 @@ describe("totals", () => {
   });
 });
 
-describe("monthly budget", () => {
-  it("works out how much is left this month", () => {
-    tracker.setBudget(10000);
-    // December spending is 1250 + 3000 = 4250
-    expect(tracker.remaining("2026-12")).toBe(5750);
-    expect(tracker.isOverBudget("2026-12")).toBe(false);
+describe("budget for a period", () => {
+  it("has no budget at first", () => {
+    expect(tracker.getBudget()).toBeNull();
+    expect(tracker.isOverBudget()).toBe(false);
+  });
+
+  it("counts only spending inside the period", () => {
+    // 20 November to 31 December 2026: 800 + 1250 + 3000 = 5050
+    tracker.setBudget({ amountCents: 10000, startDate: "2026-11-20", endDate: "2026-12-31" });
+    expect(tracker.spentInBudget()).toBe(5050);
+    expect(tracker.remaining()).toBe(4950);
+
+    // 1 to 4 December 2026: only the 1250 lunch
+    tracker.setBudget({ amountCents: 10000, startDate: "2026-12-01", endDate: "2026-12-04" });
+    expect(tracker.spentInBudget()).toBe(1250);
+  });
+
+  it("includes the first and last day of the period", () => {
+    // The period starts the day of Snacks and ends the day of Gas
+    tracker.setBudget({ amountCents: 10000, startDate: "2026-11-20", endDate: "2026-12-05" });
+    expect(tracker.spentInBudget()).toBe(5050);
   });
 
   it("warns when spending goes over the budget", () => {
-    tracker.setBudget(4000);
-    expect(tracker.remaining("2026-12")).toBe(-250);
-    expect(tracker.isOverBudget("2026-12")).toBe(true);
+    tracker.setBudget({ amountCents: 4000, startDate: "2026-12-01", endDate: "2026-12-31" });
+    expect(tracker.remaining()).toBe(-250);
+    expect(tracker.isOverBudget()).toBe(true);
   });
 
-  it("never warns when no budget is set", () => {
-    expect(tracker.getBudget()).toBe(0);
-    expect(tracker.isOverBudget("2026-12")).toBe(false);
+  it("can remove the budget", () => {
+    tracker.setBudget({ amountCents: 4000, startDate: "2026-12-01", endDate: "2026-12-31" });
+    tracker.setBudget(null);
+    expect(tracker.getBudget()).toBeNull();
+    expect(tracker.remaining()).toBe(0);
   });
 });

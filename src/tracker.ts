@@ -1,23 +1,23 @@
-// The ExpenseTracker class keeps the list of expenses and the monthly budget,
+// The ExpenseTracker class keeps the list of expenses and the budget,
 // and does all the calculations. It knows nothing about the web page.
 import { CATEGORIES } from "./types";
-import type { Category, Expense, NewExpense } from "./types";
+import type { Budget, Category, Expense, NewExpense } from "./types";
 
-/** Manages a list of expenses and a monthly budget. */
+/** Manages a list of expenses and a budget for a period of dates. */
 export class ExpenseTracker {
   // "private" means only code inside this class can touch these fields
   private expenses: Expense[];
-  private budgetCents: number;
+  private budget: Budget | null; // null means no budget is set
 
   /**
    * Creates a tracker, optionally starting with saved expenses and budget.
    * @param expenses expenses loaded from storage (empty by default)
-   * @param budgetCents the monthly budget in cents (0 means no budget)
+   * @param budget the saved budget, or null for none
    */
-  constructor(expenses: Expense[] = [], budgetCents: number = 0) {
+  constructor(expenses: Expense[] = [], budget: Budget | null = null) {
     // Copy the array so changes here do not affect the caller's array
     this.expenses = [...expenses];
-    this.budgetCents = budgetCents;
+    this.budget = budget;
   }
 
   /**
@@ -108,36 +108,55 @@ export class ExpenseTracker {
   }
 
   /**
-   * Sets the monthly budget.
-   * @param cents the budget in cents (0 turns the budget off)
+   * Sets the budget, or removes it.
+   * @param budget the new budget, or null to remove it
    */
-  setBudget(cents: number): void {
-    this.budgetCents = cents;
+  setBudget(budget: Budget | null): void {
+    this.budget = budget;
   }
 
   /**
-   * Gets the monthly budget.
-   * @returns the budget in cents (0 means no budget)
+   * Gets the budget.
+   * @returns the budget, or null if none is set
    */
-  getBudget(): number {
-    return this.budgetCents;
+  getBudget(): Budget | null {
+    return this.budget;
   }
 
   /**
-   * Works out how much of the budget is left in a month.
-   * @param month the month to check, as "YYYY-MM"
-   * @returns cents left; negative if spending went over the budget
+   * Adds up the spending inside the budget's period.
+   * @returns the amount spent in cents, or 0 if no budget is set
    */
-  remaining(month: string): number {
-    return this.budgetCents - this.total(this.filter(month, "All"));
+  spentInBudget(): number {
+    if (this.budget === null) {
+      return 0;
+    }
+
+    // Copy the dates into constants; TypeScript then knows they are strings
+    const { startDate, endDate } = this.budget;
+
+    // "YYYY-MM-DD" dates compare correctly as text, so >= and <= work,
+    // and both the first and the last day are included
+    const inPeriod = this.expenses.filter((e) => e.date >= startDate && e.date <= endDate);
+    return this.total(inPeriod);
   }
 
   /**
-   * Checks whether a month's spending is over the budget.
-   * @param month the month to check, as "YYYY-MM"
+   * Works out how much of the budget is left.
+   * @returns cents left; negative if spending went over; 0 if no budget is set
+   */
+  remaining(): number {
+    if (this.budget === null) {
+      return 0;
+    }
+    return this.budget.amountCents - this.spentInBudget();
+  }
+
+  /**
+   * Checks whether spending in the budget's period is over the budget.
    * @returns true if a budget is set and spending is over it
    */
-  isOverBudget(month: string): boolean {
-    return this.budgetCents > 0 && this.remaining(month) < 0;
+  isOverBudget(): boolean {
+    return this.budget !== null && this.remaining() < 0;
   }
 }

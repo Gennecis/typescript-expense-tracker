@@ -145,6 +145,123 @@ button.danger {
   border-radius: 6px;
 }
 
+/* Date box with the calendar icon inside its right end */
+.date-field {
+  position: relative; /* the icon and the calendar are placed inside this box */
+  display: block;
+}
+
+.date-field input {
+  width: 100%;
+  box-sizing: border-box;
+  padding-right: 2.4rem; /* room for the icon so text never runs under it */
+}
+
+.calendar-button {
+  position: absolute;
+  right: 0.3rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  padding: 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.calendar-button:hover {
+  color: var(--accent);
+}
+
+/* The pop-up calendar, just under the date box */
+.calendar {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 10;
+  width: 17rem;
+  padding: 0.6rem;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+
+.calendar button {
+  background: transparent;
+  border: 0;
+  color: var(--text);
+  padding: 0.3rem;
+}
+
+.calendar-header {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  margin-bottom: 0.4rem;
+}
+
+/* The month name sits in the middle, large and clear */
+.calendar-header strong {
+  flex: 1;
+  text-align: center;
+  font-size: 1.05rem;
+}
+
+.calendar-header button {
+  font-size: 1.2rem;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  text-align: center;
+}
+
+.calendar .weekday {
+  font-size: 0.8rem;
+  color: var(--muted);
+  padding: 0.2rem 0;
+}
+
+.calendar .day:hover {
+  background: var(--bg);
+}
+
+.calendar .day.today {
+  outline: 1px solid var(--accent);
+}
+
+.calendar .day.selected {
+  background: var(--accent);
+  color: #fff;
+}
+
+.calendar-footer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.4rem;
+}
+
+.calendar-footer button {
+  color: var(--accent);
+}
+
+/* Budget period shown in words under the budget form */
+.preview {
+  margin: 0.75rem 0 0;
+  font-weight: bold;
+}
+
+.preview.problem {
+  color: var(--danger);
+  font-weight: normal;
+}
+
 /* The [hidden] attribute must win over display rules above */
 [hidden] {
   display: none !important;

@@ -2,7 +2,7 @@
 // so expenses are still there after the page is closed and reopened.
 // Anything loaded is checked before use, because saved data can be old or broken.
 import { CATEGORIES } from "./types";
-import type { Category, Expense } from "./types";
+import type { Budget, Category, Expense } from "./types";
 
 /**
  * Anything that can store text under a key. The browser's localStorage
@@ -87,11 +87,26 @@ export function isExpenseList(value: unknown): value is Expense[] {
 }
 
 /**
- * Checks that an unknown value is a whole number of cents, zero or more.
- * Used when loading the saved monthly budget.
+ * Checks that an unknown value is a valid Budget.
  * @param value anything, usually data read from storage
- * @returns true if the value is a valid amount in cents
+ * @returns true if the value is a valid Budget
  */
-export function isCents(value: unknown): value is number {
-  return Number.isInteger(value) && (value as number) >= 0;
+export function isBudget(value: unknown): value is Budget {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const b = value as Record<string, unknown>;
+
+  // Both dates must look like "2026-12-01"
+  const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+  return (
+    Number.isInteger(b.amountCents) &&
+    (b.amountCents as number) > 0 && // a budget of zero makes no sense
+    typeof b.startDate === "string" &&
+    typeof b.endDate === "string" &&
+    datePattern.test(b.startDate) &&
+    datePattern.test(b.endDate) &&
+    b.endDate >= b.startDate // the period cannot end before it starts
+  );
 }

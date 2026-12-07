@@ -9,6 +9,7 @@ import { toCents, formatCents } from "./money";
 import { saveData, loadData, isExpenseList, isBudget } from "./storage";
 import { formatDate, parseDate, periodLabel, today } from "./dates";
 import { attachDatePicker } from "./datepicker";
+import { downloadWorkbook } from "./spreadsheet";
 
 /**
  * Finds an element on the page by its id. The generic <T> lets the caller
@@ -57,6 +58,8 @@ const listTotal = getElement<HTMLSpanElement>("list-total");
 const emptyMessage = getElement<HTMLParagraphElement>("empty-message");
 const expenseList = getElement<HTMLUListElement>("expense-list");
 const exportButton = getElement<HTMLButtonElement>("export-button");
+const exportExcelButton = getElement<HTMLButtonElement>("export-excel");
+const exportError = getElement<HTMLParagraphElement>("export-error");
 
 // Load saved data, falling back to an empty list and no budget
 const tracker = new ExpenseTracker(
@@ -410,6 +413,22 @@ exportButton.addEventListener("click", () => {
   link.download = `expenses-${today()}.json`;
   link.click();
   URL.revokeObjectURL(link.href); // free the memory used by the file
+});
+
+// Download every expense and a summary as an Excel (.xlsx) file
+exportExcelButton.addEventListener("click", async () => {
+  // Disable the button while the file is built so it is not clicked twice
+  exportExcelButton.disabled = true;
+  try {
+    // await waits for the file to be built and downloaded
+    await downloadWorkbook(tracker, `expenses-${today()}.xlsx`);
+    showError(exportError, "");
+  } catch {
+    showError(exportError, "Sorry, the Excel file could not be created. Please try again.");
+  } finally {
+    // finally runs whether it worked or not
+    exportExcelButton.disabled = false;
+  }
 });
 
 // Set up the page when it first loads

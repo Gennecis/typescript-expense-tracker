@@ -101,7 +101,11 @@
         <h2>Expenses <span id="list-total" class="muted"></span></h2>
         <p id="empty-message" class="muted">No expenses to show.</p>
         <ul id="expense-list"></ul>
-        <button id="export-button" type="button" class="secondary">Export to JSON</button>
+        <div class="row">
+          <button id="export-excel" type="button" class="secondary">Export to Excel</button>
+          <button id="export-button" type="button" class="secondary">Export to JSON</button>
+        </div>
+        <p id="export-error" class="error" hidden></p>
       </section>
     </main>
     <script type="module" src="/src/main.ts"></script>

@@ -1,7 +1,7 @@
 // Tests for saving and loading data, and for checking that loaded data
 // really has the shape of an Expense before the app trusts it.
 import { describe, it, expect, beforeEach } from "vitest";
-import { saveData, loadData, isExpense, isExpenseList } from "../src/storage";
+import { saveData, loadData, isExpense, isExpenseList, isCents } from "../src/storage";
 import type { KeyValueStore } from "../src/storage";
 
 /** A fake storage that keeps values in a Map, standing in for localStorage. */
@@ -18,9 +18,6 @@ class FakeStore implements KeyValueStore {
 }
 
 const lunch = { id: "a1", amountCents: 1250, category: "Food", date: "2026-12-01", description: "Lunch" };
-
-/** Checks that a value is a whole number, used to test loadData with a number. */
-const isNumber = (value: unknown): value is number => Number.isInteger(value);
 
 let store: FakeStore;
 
@@ -55,6 +52,19 @@ describe("isExpenseList", () => {
   });
 });
 
+describe("isCents", () => {
+  it("accepts zero or a positive whole number", () => {
+    expect(isCents(0)).toBe(true);
+    expect(isCents(50000)).toBe(true);
+  });
+
+  it("rejects negatives, decimals and non-numbers", () => {
+    expect(isCents(-1)).toBe(false);
+    expect(isCents(12.5)).toBe(false);
+    expect(isCents("500")).toBe(false);
+  });
+});
+
 describe("saveData and loadData", () => {
   it("saves data and loads the same data back", () => {
     saveData(store, "expenses", [lunch]);
@@ -63,7 +73,7 @@ describe("saveData and loadData", () => {
 
   it("works with other types too, like a number", () => {
     saveData(store, "budget", 50000);
-    expect(loadData(store, "budget", isNumber, 0)).toBe(50000);
+    expect(loadData(store, "budget", isCents, 0)).toBe(50000);
   });
 
   it("returns the fallback when nothing is saved", () => {

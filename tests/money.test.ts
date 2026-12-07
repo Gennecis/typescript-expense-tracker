@@ -1,9 +1,9 @@
-// Tests for the money helpers: turning typed-in dollars into whole cents and back.
+// Tests for the money helpers: turning typed-in naira into whole kobo (stored as "cents") and back.
 import { describe, it, expect } from "vitest";
 import { toCents, formatCents } from "../src/money";
 
 describe("toCents", () => {
-  it("turns a dollar string into whole cents", () => {
+  it("turns a naira string into whole kobo", () => {
     expect(toCents("12.50")).toBe(1250);
     expect(toCents("7")).toBe(700);
   });
@@ -24,13 +24,13 @@ describe("toCents", () => {
 });
 
 describe("formatCents", () => {
-  it("shows cents as a dollar amount with two decimals", () => {
-    expect(formatCents(1250)).toBe("$12.50");
-    expect(formatCents(5)).toBe("$0.05");
-    expect(formatCents(123456)).toBe("$1,234.56");
+  it("shows kobo as a naira amount with two decimals", () => {
+    expect(formatCents(1250)).toBe("₦12.50");
+    expect(formatCents(5)).toBe("₦0.05");
+    expect(formatCents(123456)).toBe("₦1,234.56");
   });
 
   it("shows negative amounts with a minus sign", () => {
-    expect(formatCents(-500)).toBe("-$5.00");
+    expect(formatCents(-500)).toBe("-₦5.00");
   });
 });

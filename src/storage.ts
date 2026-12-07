@@ -85,3 +85,13 @@ export function isExpense(value: unknown): value is Expense {
 export function isExpenseList(value: unknown): value is Expense[] {
   return Array.isArray(value) && value.every(isExpense);
 }
+
+/**
+ * Checks that an unknown value is a whole number of cents, zero or more.
+ * Used when loading the saved monthly budget.
+ * @param value anything, usually data read from storage
+ * @returns true if the value is a valid amount in cents
+ */
+export function isCents(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) >= 0;
+}

@@ -1,13 +1,92 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-NG">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>mod3-typescript</title>
+    <title>Expense Tracker</title>
   </head>
   <body>
-    <div id="app"></div>
+    <main>
+      <h1>Expense Tracker</h1>
+
+      <!-- Monthly budget: spent, budget, remaining and the over-budget warning -->
+      <section class="card">
+        <h2>Budget for <span id="summary-month"></span></h2>
+        <div class="stats">
+          <p>Spent<strong id="spent">₦0.00</strong></p>
+          <p>Budget<strong id="budget">Not set</strong></p>
+          <p>Remaining<strong id="remaining">-</strong></p>
+        </div>
+        <p id="budget-warning" class="warning" hidden></p>
+        <form id="budget-form" class="row">
+          <label>
+            Monthly budget (₦)
+            <input id="budget-input" type="number" min="0" step="0.01" placeholder="0 turns it off" />
+          </label>
+          <button type="submit">Set budget</button>
+        </form>
+        <p id="budget-error" class="error" hidden></p>
+      </section>
+
+      <!-- Form to add a new expense, or to change one being edited -->
+      <section class="card">
+        <h2 id="form-title">Add an expense</h2>
+        <form id="expense-form" class="grid">
+          <label>
+            Amount (₦)
+            <input id="amount" type="number" min="0.01" step="0.01" required />
+          </label>
+          <label>
+            Category
+            <select id="category"></select>
+          </label>
+          <label>
+            Date
+            <input id="date" type="date" required />
+          </label>
+          <label>
+            Description
+            <input id="description" type="text" maxlength="80" required />
+          </label>
+          <div class="row">
+            <button id="submit-button" type="submit">Add expense</button>
+            <button id="cancel-edit" type="button" class="secondary" hidden>Cancel</button>
+          </div>
+        </form>
+        <p id="form-error" class="error" hidden></p>
+      </section>
+
+      <!-- Filters for the list and the category summary below -->
+      <section class="card">
+        <h2>Filter</h2>
+        <div class="row">
+          <label>
+            Month
+            <input id="filter-month" type="month" />
+          </label>
+          <label>
+            Category
+            <select id="filter-category"></select>
+          </label>
+          <button id="clear-filters" type="button" class="secondary">Show all</button>
+        </div>
+      </section>
+
+      <!-- Spending per category, drawn as simple bars -->
+      <section class="card">
+        <h2>Spending by category</h2>
+        <div id="category-bars"></div>
+      </section>
+
+      <!-- The list of expenses that match the filters -->
+      <section class="card">
+        <h2>Expenses <span id="list-total" class="muted"></span></h2>
+        <p id="empty-message" class="muted">No expenses to show.</p>
+        <ul id="expense-list"></ul>
+        <button id="export-button" type="button" class="secondary">Export to JSON</button>
+      </section>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

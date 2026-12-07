@@ -13,7 +13,7 @@ export const CATEGORIES: Category[] = ["Food", "Transport", "Bills", "Entertainm
 /** One recorded expense. */
 export interface Expense {
   id: string; // unique id, used to find the expense when editing or deleting
-  amountCents: number; // the amount in whole cents (12.50 dollars is 1250)
+  amountCents: number; // the amount in whole kobo (12.50 naira is 1250)
   category: Category; // must be one of the categories above
   date: string; // the day it was spent, written as "YYYY-MM-DD"
   description: string; // a short note, like "Lunch with Sam"

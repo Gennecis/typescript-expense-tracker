@@ -6,11 +6,12 @@ import type { Budget, Category, Expense } from "./types";
 
 /**
  * Anything that can store text under a key. The browser's localStorage
- * already has these two methods, and the tests use a fake one.
+ * already has these three methods, and the tests use a fake one.
  */
 export interface KeyValueStore {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem(key: string): void;
 }
 
 /**

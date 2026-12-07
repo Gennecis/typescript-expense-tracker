@@ -10,6 +10,33 @@
     <main>
       <h1>Expense Tracker</h1>
 
+      <!-- Books: one per business, each with its own expenses and budget -->
+      <section class="card">
+        <div class="row book-bar">
+          <label>
+            Book
+            <select id="book-select"></select>
+          </label>
+          <button id="new-book" type="button" class="secondary">New book</button>
+          <button id="rename-book" type="button" class="secondary">Rename</button>
+          <button id="delete-book" type="button" class="danger">Delete book</button>
+          <button id="import-button" type="button" class="secondary">Import from JSON</button>
+          <!-- Hidden file chooser, opened by the Import button -->
+          <input id="import-file" type="file" accept=".json,application/json" hidden />
+        </div>
+        <!-- Name box for a new book or a rename; hidden until needed -->
+        <form id="book-form" class="row" hidden>
+          <label>
+            <span id="book-form-label">Name of the new book</span>
+            <input id="book-name" type="text" maxlength="60" />
+          </label>
+          <button type="submit">Save</button>
+          <button id="cancel-book" type="button" class="secondary">Cancel</button>
+        </form>
+        <p id="book-message" class="muted" hidden></p>
+        <p id="book-error" class="error" hidden></p>
+      </section>
+
       <!-- Budget for a period between two dates: spent, budget, remaining and the warning -->
       <section class="card">
         <h2 id="budget-title">No budget set</h2>

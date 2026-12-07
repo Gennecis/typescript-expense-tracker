@@ -1,12 +1,13 @@
-// The user interface. This file connects the HTML page to the ExpenseTracker:
-// it reads the forms, checks the input, updates the tracker, saves the data,
-// and redraws the page whenever something changes.
+// The user interface. This file connects the HTML page to the books and the
+// open book's ExpenseTracker: it reads the forms, checks the input, updates
+// the data, saves it, and redraws the page whenever something changes.
 import "./style.css";
-import { ExpenseTracker } from "./tracker";
+import type { ExpenseTracker } from "./tracker";
 import { CATEGORIES } from "./types";
 import type { Category, Expense } from "./types";
 import { toCents, formatCents } from "./money";
-import { saveData, loadData, isExpenseList, isBudget } from "./storage";
+import { saveData } from "./storage";
+import { loadShelf, parseBackup, safeFileName } from "./books";
 import { formatDate, parseDate, periodLabel, today } from "./dates";
 import { attachDatePicker } from "./datepicker";
 import { downloadWorkbook } from "./spreadsheet";
@@ -28,6 +29,18 @@ function getElement<T extends HTMLElement>(id: string): T {
 }
 
 // Typed references to every element the code uses
+const bookSelect = getElement<HTMLSelectElement>("book-select");
+const newBookButton = getElement<HTMLButtonElement>("new-book");
+const renameBookButton = getElement<HTMLButtonElement>("rename-book");
+const deleteBookButton = getElement<HTMLButtonElement>("delete-book");
+const importButton = getElement<HTMLButtonElement>("import-button");
+const importFile = getElement<HTMLInputElement>("import-file");
+const bookForm = getElement<HTMLFormElement>("book-form");
+const bookFormLabel = getElement<HTMLSpanElement>("book-form-label");
+const bookNameInput = getElement<HTMLInputElement>("book-name");
+const cancelBookButton = getElement<HTMLButtonElement>("cancel-book");
+const bookMessage = getElement<HTMLParagraphElement>("book-message");
+const bookError = getElement<HTMLParagraphElement>("book-error");
 const budgetTitle = getElement<HTMLHeadingElement>("budget-title");
 const budgetStats = getElement<HTMLDivElement>("budget-stats");
 const spentText = getElement<HTMLElement>("spent");
@@ -61,11 +74,14 @@ const exportButton = getElement<HTMLButtonElement>("export-button");
 const exportExcelButton = getElement<HTMLButtonElement>("export-excel");
 const exportError = getElement<HTMLParagraphElement>("export-error");
 
-// Load saved data, falling back to an empty list and no budget
-const tracker = new ExpenseTracker(
-  loadData(localStorage, "expenses", isExpenseList, []),
-  loadData(localStorage, "budget", isBudget, null),
-);
+// Load the saved books (or start with one empty book)
+const shelf = loadShelf(localStorage);
+
+// The open book's tracker; it changes when another book is opened
+let tracker: ExpenseTracker = shelf.current().tracker;
+
+// What the book name form is doing: a union of exact values, or null when hidden
+let bookFormMode: "new" | "rename" | null = null;
 
 // The id of the expense being edited, or null when adding a new one
 let editingId: string | null = null;
@@ -80,19 +96,70 @@ function isCategory(value: string): value is Category {
 }
 
 /**
- * Shows an error message, or hides it when the message is empty.
- * @param element the paragraph that shows the error
- * @param message the error text, or "" to hide it
+ * Shows a message (like an error), or hides it when the message is empty.
+ * @param element the paragraph that shows the message
+ * @param message the text, or "" to hide it
  */
-function showError(element: HTMLParagraphElement, message: string): void {
+function showMessage(element: HTMLParagraphElement, message: string): void {
   element.textContent = message;
   element.hidden = message === "";
 }
 
-/** Saves the expenses and the budget to the browser's localStorage. */
+/** Saves every book to the browser's localStorage. */
 function save(): void {
-  saveData(localStorage, "expenses", tracker.getAll());
-  saveData(localStorage, "budget", tracker.getBudget());
+  saveData(localStorage, "shelf", shelf.toData());
+}
+
+/** Fills the book list and selects the open book. */
+function renderBooks(): void {
+  const options = shelf.list().map((b) => new Option(b.name, b.id));
+  bookSelect.replaceChildren(...options);
+  bookSelect.value = shelf.current().id;
+  // The last book cannot be deleted, so its button is turned off
+  deleteBookButton.disabled = shelf.list().length === 1;
+}
+
+/** Shows the open book: its expenses, budget and totals. Used after switching books. */
+function openCurrentBook(): void {
+  tracker = shelf.current().tracker;
+  stopEditing(); // an expense from the old book must not stay in the form
+  fillBudgetForm();
+  renderBooks();
+  render();
+}
+
+/**
+ * Shows the book name form, for a new book or to rename the open one.
+ * @param mode "new" or "rename"
+ */
+function showBookForm(mode: "new" | "rename"): void {
+  bookFormMode = mode;
+  bookFormLabel.textContent = mode === "new" ? "Name of the new book" : "New name for this book";
+  bookNameInput.value = mode === "new" ? "" : shelf.current().name;
+  showMessage(bookError, "");
+  showMessage(bookMessage, "");
+  bookForm.hidden = false;
+  bookNameInput.focus();
+}
+
+/** Hides the book name form. */
+function hideBookForm(): void {
+  bookFormMode = null;
+  bookForm.hidden = true;
+  showMessage(bookError, "");
+}
+
+/**
+ * Makes the browser download a file.
+ * @param contents the file's contents
+ * @param fileName the name to save it as
+ */
+function downloadFile(contents: Blob, fileName: string): void {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(contents);
+  link.download = fileName;
+  link.click();
+  URL.revokeObjectURL(link.href); // free the memory used by the file
 }
 
 /**
@@ -295,7 +362,7 @@ function startEditing(expense: Expense): void {
   formTitle.textContent = "Edit expense";
   submitButton.textContent = "Save changes";
   cancelEditButton.hidden = false;
-  showError(formError, "");
+  showMessage(formError, "");
   amountInput.focus();
 }
 
@@ -307,7 +374,7 @@ function stopEditing(): void {
   formTitle.textContent = "Add an expense";
   submitButton.textContent = "Add expense";
   cancelEditButton.hidden = true;
-  showError(formError, "");
+  showMessage(formError, "");
 }
 
 // Add a new expense, or save changes to the one being edited
@@ -321,19 +388,19 @@ expenseForm.addEventListener("submit", (event) => {
 
   // Check every field and show the first problem found
   if (amountCents === null) {
-    showError(formError, "Enter an amount greater than ₦0.");
+    showMessage(formError, "Enter an amount greater than ₦0.");
     return;
   }
   if (!isCategory(category)) {
-    showError(formError, "Choose a category.");
+    showMessage(formError, "Choose a category.");
     return;
   }
   if (date === null) {
-    showError(formError, "Enter the date as DD/MM/YYYY, for example 07/12/2026.");
+    showMessage(formError, "Enter the date as DD/MM/YYYY, for example 07/12/2026.");
     return;
   }
   if (description === "") {
-    showError(formError, "Enter a description.");
+    showMessage(formError, "Enter a description.");
     return;
   }
 
@@ -367,20 +434,20 @@ budgetForm.addEventListener("submit", (event) => {
 
   // Check every field and show the first problem found
   if (amountCents === null) {
-    showError(budgetError, "Enter a budget greater than ₦0.");
+    showMessage(budgetError, "Enter a budget greater than ₦0.");
     return;
   }
   if (startDate === null || endDate === null) {
-    showError(budgetError, "Enter both dates as DD/MM/YYYY, for example 01/12/2026.");
+    showMessage(budgetError, "Enter both dates as DD/MM/YYYY, for example 01/12/2026.");
     return;
   }
   if (endDate < startDate) {
-    showError(budgetError, "The end date must be on or after the start date.");
+    showMessage(budgetError, "The end date must be on or after the start date.");
     return;
   }
 
   tracker.setBudget({ amountCents, startDate, endDate });
-  showError(budgetError, "");
+  showMessage(budgetError, "");
   save();
   render();
 });
@@ -388,7 +455,7 @@ budgetForm.addEventListener("submit", (event) => {
 // Remove the budget completely
 removeBudgetButton.addEventListener("click", () => {
   tracker.setBudget(null);
-  showError(budgetError, "");
+  showMessage(budgetError, "");
   save();
   fillBudgetForm();
   render();
@@ -404,31 +471,106 @@ clearFiltersButton.addEventListener("click", () => {
   render();
 });
 
-// Download every expense as a JSON file, as a backup
+// Download the open book (name, expenses and budget) as a JSON backup
 exportButton.addEventListener("click", () => {
-  const json = JSON.stringify(tracker.getAll(), null, 2); // 2 = indent nicely
-  const file = new Blob([json], { type: "application/json" });
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(file);
-  link.download = `expenses-${today()}.json`;
-  link.click();
-  URL.revokeObjectURL(link.href); // free the memory used by the file
+  const json = JSON.stringify(shelf.backup(), null, 2); // 2 = indent nicely
+  const fileName = `${safeFileName(shelf.current().name)}-${today()}.json`;
+  downloadFile(new Blob([json], { type: "application/json" }), fileName);
 });
 
-// Download every expense and a summary as an Excel (.xlsx) file
+// Download the open book's expenses and a summary as an Excel (.xlsx) file
 exportExcelButton.addEventListener("click", async () => {
   // Disable the button while the file is built so it is not clicked twice
   exportExcelButton.disabled = true;
   try {
     // await waits for the file to be built and downloaded
-    await downloadWorkbook(tracker, `expenses-${today()}.xlsx`);
-    showError(exportError, "");
+    await downloadWorkbook(tracker, `${safeFileName(shelf.current().name)}-expenses-${today()}.xlsx`);
+    showMessage(exportError, "");
   } catch {
-    showError(exportError, "Sorry, the Excel file could not be created. Please try again.");
+    showMessage(exportError, "Sorry, the Excel file could not be created. Please try again.");
   } finally {
     // finally runs whether it worked or not
     exportExcelButton.disabled = false;
   }
+});
+
+// Open the book chosen in the list
+bookSelect.addEventListener("change", () => {
+  shelf.switchTo(bookSelect.value);
+  hideBookForm();
+  showMessage(bookMessage, "");
+  save(); // remember which book is open
+  openCurrentBook();
+});
+
+newBookButton.addEventListener("click", () => showBookForm("new"));
+renameBookButton.addEventListener("click", () => showBookForm("rename"));
+cancelBookButton.addEventListener("click", hideBookForm);
+
+// Create a book or rename the open one
+bookForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  try {
+    if (bookFormMode === "new") {
+      shelf.create(bookNameInput.value);
+    } else {
+      shelf.rename(shelf.current().id, bookNameInput.value);
+    }
+  } catch (error) {
+    // create and rename throw an Error with a message for the user
+    showMessage(bookError, (error as Error).message);
+    return;
+  }
+  hideBookForm();
+  save();
+  openCurrentBook();
+});
+
+// Delete the open book after asking, because it cannot be undone
+deleteBookButton.addEventListener("click", () => {
+  const book = shelf.current();
+  const count = book.tracker.getAll().length;
+  const question = `Delete the book "${book.name}" and its ${count} expense(s)? This cannot be undone.`;
+  if (!confirm(question)) {
+    return;
+  }
+  try {
+    shelf.remove(book.id);
+  } catch (error) {
+    showMessage(bookError, (error as Error).message);
+    return;
+  }
+  hideBookForm();
+  showMessage(bookMessage, `Deleted "${book.name}".`);
+  save();
+  openCurrentBook();
+});
+
+// The Import button opens the hidden file chooser
+importButton.addEventListener("click", () => importFile.click());
+
+// Read the chosen backup file and add it as a new book
+importFile.addEventListener("change", async () => {
+  // files?.[0] is the first chosen file, or undefined if none was chosen
+  const file = importFile.files?.[0];
+  importFile.value = ""; // so choosing the same file again still works
+  if (file === undefined) {
+    return;
+  }
+
+  const text = await file.text(); // read the file's contents
+  const backup = parseBackup(text, file.name.replace(/\.json$/i, ""));
+  if (backup === null) {
+    showMessage(bookMessage, "");
+    showMessage(bookError, `"${file.name}" is not an expense backup, so nothing was imported.`);
+    return;
+  }
+
+  const book = shelf.importBackup(backup);
+  hideBookForm();
+  showMessage(bookMessage, `Imported "${book.name}" with ${backup.expenses.length} expense(s).`);
+  save();
+  openCurrentBook();
 });
 
 // Set up the page when it first loads
@@ -439,6 +581,5 @@ dateInput.value = formatDate(today());
 attachDatePicker(dateInput);
 attachDatePicker(budgetStartInput);
 attachDatePicker(budgetEndInput);
-fillBudgetForm();
 filterMonth.value = today().slice(0, 7); // start by showing this month
-render();
+openCurrentBook();

@@ -15,6 +15,10 @@ class FakeStore implements KeyValueStore {
   setItem(key: string, value: string): void {
     this.values.set(key, value);
   }
+
+  removeItem(key: string): void {
+    this.values.delete(key);
+  }
 }
 
 const lunch = { id: "a1", amountCents: 1250, category: "Food", date: "2026-12-01", description: "Lunch" };

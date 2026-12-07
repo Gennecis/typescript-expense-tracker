@@ -121,6 +121,17 @@ button {
   color: #fff;
 }
 
+/* A turned-off button, like Delete book when only one book is left */
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* The book list is wide enough for longer business names */
+.book-bar select {
+  min-width: 12rem;
+}
+
 button.secondary {
   background: transparent;
   color: var(--accent);

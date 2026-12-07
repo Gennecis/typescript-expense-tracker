@@ -34,3 +34,26 @@ export interface Budget {
  * with the "id" field removed, so the form does not have to invent one.
  */
 export type NewExpense = Omit<Expense, "id">;
+
+/**
+ * One book as it is saved: a separate set of expenses and its own budget,
+ * for example one per business.
+ */
+export interface BookData {
+  id: string; // unique id, used to switch between books
+  name: string; // the name the user chose, like "Shop"
+  expenses: Expense[];
+  budget: Budget | null; // null means this book has no budget
+}
+
+/** Everything the app saves: all the books and which one is open. */
+export interface ShelfData {
+  books: BookData[];
+  currentBookId: string;
+}
+
+/**
+ * A backup of one book, as downloaded by "Export to JSON". It has no id,
+ * because an imported backup always becomes a new book with a new id.
+ */
+export type BookBackup = Omit<BookData, "id">;

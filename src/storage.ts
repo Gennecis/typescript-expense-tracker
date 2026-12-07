@@ -3,6 +3,8 @@
 // Anything loaded is checked before use, because saved data can be old or broken.
 import { CATEGORIES } from "./types";
 import type { Budget, Category, Expense } from "./types";
+import { MAX_CENTS } from "./money";
+import { isStoredDate } from "./dates";
 
 /**
  * Anything that can store text under a key. The browser's localStorage
@@ -54,6 +56,25 @@ export function loadData<T>(
 }
 
 /**
+ * Checks that an unknown value is an allowed amount: whole kobo, more than
+ * zero and no more than the maximum.
+ * @param value anything
+ * @returns true if it is an allowed amount
+ */
+function isAmount(value: unknown): boolean {
+  return Number.isInteger(value) && (value as number) > 0 && (value as number) <= MAX_CENTS;
+}
+
+/**
+ * Checks that an unknown value is a real date in the stored "YYYY-MM-DD" form.
+ * @param value anything
+ * @returns true if it is a stored date
+ */
+function isDate(value: unknown): boolean {
+  return typeof value === "string" && isStoredDate(value);
+}
+
+/**
  * Checks that an unknown value has every field of an Expense with the right type.
  * The return type "value is Expense" tells the compiler that after this check
  * returns true, the value can be used as an Expense.
@@ -71,9 +92,9 @@ export function isExpense(value: unknown): value is Expense {
 
   return (
     typeof e.id === "string" &&
-    Number.isInteger(e.amountCents) && // whole cents only
+    isAmount(e.amountCents) && // whole kobo, above zero, not too large
     CATEGORIES.includes(e.category as Category) && // must be a known category
-    typeof e.date === "string" &&
+    isDate(e.date) && // a real date like "2026-12-07"
     typeof e.description === "string"
   );
 }
@@ -98,16 +119,10 @@ export function isBudget(value: unknown): value is Budget {
   }
   const b = value as Record<string, unknown>;
 
-  // Both dates must look like "2026-12-01"
-  const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-
   return (
-    Number.isInteger(b.amountCents) &&
-    (b.amountCents as number) > 0 && // a budget of zero makes no sense
-    typeof b.startDate === "string" &&
-    typeof b.endDate === "string" &&
-    datePattern.test(b.startDate) &&
-    datePattern.test(b.endDate) &&
-    b.endDate >= b.startDate // the period cannot end before it starts
+    isAmount(b.amountCents) && // whole kobo, above zero, not too large
+    isDate(b.startDate) &&
+    isDate(b.endDate) &&
+    (b.endDate as string) >= (b.startDate as string) // the period cannot end before it starts
   );
 }

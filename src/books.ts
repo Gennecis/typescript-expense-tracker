@@ -255,6 +255,13 @@ export function loadShelf(store: KeyValueStore): BookShelf {
     return new BookShelf(saved);
   }
 
+  // Saved books that cannot be read would be overwritten by the next save,
+  // so keep a copy under another key first; it can still be recovered by hand
+  const unreadable = store.getItem("shelf");
+  if (unreadable !== null) {
+    store.setItem("shelf-unreadable", unreadable);
+  }
+
   const shelf = BookShelf.fresh();
 
   // Move in old data, if there is any

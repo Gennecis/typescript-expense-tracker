@@ -5,7 +5,7 @@ import "./style.css";
 import type { ExpenseTracker } from "./tracker";
 import { CATEGORIES } from "./types";
 import type { Category, Expense } from "./types";
-import { toCents, formatCents } from "./money";
+import { toCents, formatCents, MAX_CENTS } from "./money";
 import { saveData } from "./storage";
 import { loadShelf, parseBackup, safeFileName } from "./books";
 import { formatDate, monthTitle, parseDate, periodLabel, today } from "./dates";
@@ -91,6 +91,9 @@ let editingBudget = false;
 
 // What the book name form is doing: a union of exact values, or null when hidden
 let bookFormMode: "new" | "rename" | null = null;
+
+// Shown when an amount is not allowed, like "12.345" or more than the maximum
+const AMOUNT_RULES = `from ₦0.01 to ${formatCents(MAX_CENTS)}, with at most 2 decimal places`;
 
 // The id of the expense being edited, or null when adding a new one
 let editingId: string | null = null;
@@ -426,7 +429,7 @@ expenseForm.addEventListener("submit", (event) => {
 
   // Check every field and show the first problem found
   if (amountCents === null) {
-    showMessage(formError, "Enter an amount greater than ₦0.");
+    showMessage(formError, `Enter an amount ${AMOUNT_RULES}.`);
     return;
   }
   if (!isCategory(category)) {
@@ -472,7 +475,7 @@ budgetForm.addEventListener("submit", (event) => {
 
   // Check every field and show the first problem found
   if (amountCents === null) {
-    showMessage(budgetError, "Enter a budget greater than ₦0.");
+    showMessage(budgetError, `Enter a budget ${AMOUNT_RULES}.`);
     return;
   }
   if (startDate === null || endDate === null) {

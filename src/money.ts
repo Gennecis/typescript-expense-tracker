@@ -7,21 +7,37 @@
 export const CURRENCY_SYMBOL = "₦";
 
 /**
+ * The largest amount allowed: 1 trillion naira, in kobo. JavaScript only
+ * stores whole numbers exactly up to about 9 quadrillion, so this limit
+ * keeps every amount, and totals of many amounts, exact.
+ */
+export const MAX_CENTS = 1_000_000_000_000 * 100;
+
+/**
  * Turns text the user typed, like "12.50", into whole kobo (1250).
  * @param text the amount in naira, as typed into the form
- * @returns the amount in kobo, or null if the text is not a positive number
+ * @returns the amount in kobo, or null if the text is not an amount
+ *   from 0.01 to 1 trillion naira with at most two decimal places
  */
 export function toCents(text: string): number | null {
-  // Number("") is 0 and Number("abc") is NaN, so both are caught below
-  const naira = Number(text.trim());
+  const clean = text.trim();
 
-  // Reject anything that is not a real number bigger than zero
-  if (!Number.isFinite(naira) || naira <= 0) {
+  // Only plain amounts: digits, then optionally a dot and 1 or 2 digits.
+  // This refuses "", "abc", "-5", "12.345", "1e3", "Infinity" and ".5"
+  if (!/^\d+(\.\d{1,2})?$/.test(clean)) {
     return null;
   }
 
-  // Round so that 0.29 * 100 (28.999999999999996) becomes 29
-  return Math.round(naira * 100);
+  // Read naira and kobo as separate whole numbers, so no decimal
+  // rounding ever happens: "0.29" -> 0 naira and 29 kobo
+  const [naira, kobo = ""] = clean.split(".");
+  const cents = Number(naira) * 100 + Number(kobo.padEnd(2, "0")); // "5" -> "50" kobo
+
+  // Refuse zero and anything over the maximum
+  if (cents <= 0 || cents > MAX_CENTS) {
+    return null;
+  }
+  return cents;
 }
 
 /**

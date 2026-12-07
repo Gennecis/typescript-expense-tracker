@@ -42,6 +42,18 @@ describe("isExpense", () => {
     expect(isExpense({ ...lunch, amountCents: 12.5 })).toBe(false);
     expect(isExpense({ ...lunch, category: "Fod" })).toBe(false);
   });
+
+  it("rejects amounts that are zero, negative or too large", () => {
+    expect(isExpense({ ...lunch, amountCents: 0 })).toBe(false);
+    expect(isExpense({ ...lunch, amountCents: -500 })).toBe(false);
+    expect(isExpense({ ...lunch, amountCents: 1e17 })).toBe(false);
+  });
+
+  it("rejects dates that are not real YYYY-MM-DD dates", () => {
+    expect(isExpense({ ...lunch, date: "hello" })).toBe(false);
+    expect(isExpense({ ...lunch, date: "01/12/2026" })).toBe(false);
+    expect(isExpense({ ...lunch, date: "2026-02-31" })).toBe(false);
+  });
 });
 
 describe("isExpenseList", () => {
@@ -67,6 +79,8 @@ describe("isBudget", () => {
     expect(isBudget(null)).toBe(false);
     expect(isBudget(50000)).toBe(false); // an old format was just a number
     expect(isBudget({ ...budget, amountCents: 0 })).toBe(false);
+    expect(isBudget({ ...budget, amountCents: 1e17 })).toBe(false);
+    expect(isBudget({ ...budget, startDate: "2026-13-01" })).toBe(false);
     expect(isBudget({ ...budget, startDate: "01/12/2026" })).toBe(false);
     expect(isBudget({ ...budget, endDate: undefined })).toBe(false);
   });

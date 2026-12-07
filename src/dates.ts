@@ -46,6 +46,17 @@ export function parseDate(text: string): string | null {
 }
 
 /**
+ * Checks that a stored date is a real date written as "YYYY-MM-DD".
+ * Used to check saved and imported data.
+ * @param date the text to check
+ * @returns true if it is a real date in the stored format
+ */
+export function isStoredDate(date: string): boolean {
+  // Turn it into DD/MM/YYYY and read it back; a real date comes back unchanged
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && parseDate(formatDate(date)) === date;
+}
+
+/**
  * Writes a date out in words, like "2026-12-01" -> "1 December 2026".
  * @param date the date as "YYYY-MM-DD"
  * @returns the date with the month name

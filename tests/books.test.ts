@@ -145,6 +145,13 @@ describe("loadShelf", () => {
     expect(loadShelf(store).current().id).toBe(shelf.current().id);
   });
 
+  it("keeps a copy of unreadable saved data instead of losing it", () => {
+    store.setItem("shelf", "{broken");
+    const loaded = loadShelf(store);
+    expect(loaded.list().map((b) => b.name)).toEqual(["My first book"]);
+    expect(store.getItem("shelf-unreadable")).toBe("{broken");
+  });
+
   it("moves data saved before books existed into My first book, then removes the old keys", () => {
     store.setItem("expenses", JSON.stringify([lunch]));
     store.setItem("budget", JSON.stringify(budget));

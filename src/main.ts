@@ -8,7 +8,7 @@ import type { Category, Expense } from "./types";
 import { toCents, formatCents } from "./money";
 import { saveData } from "./storage";
 import { loadShelf, parseBackup, safeFileName } from "./books";
-import { formatDate, parseDate, periodLabel, today } from "./dates";
+import { formatDate, monthTitle, parseDate, periodLabel, today } from "./dates";
 import { attachDatePicker } from "./datepicker";
 import { downloadWorkbook } from "./spreadsheet";
 
@@ -53,6 +53,12 @@ const budgetStartInput = getElement<HTMLInputElement>("budget-start");
 const budgetEndInput = getElement<HTMLInputElement>("budget-end");
 const budgetPreview = getElement<HTMLParagraphElement>("budget-preview");
 const removeBudgetButton = getElement<HTMLButtonElement>("remove-budget");
+const budgetActions = getElement<HTMLDivElement>("budget-actions");
+const editBudgetButton = getElement<HTMLButtonElement>("edit-budget");
+const budgetSubmitButton = getElement<HTMLButtonElement>("budget-submit");
+const cancelBudgetButton = getElement<HTMLButtonElement>("cancel-budget");
+const barsFilter = getElement<HTMLSpanElement>("bars-filter");
+const listFilter = getElement<HTMLSpanElement>("list-filter");
 const budgetError = getElement<HTMLParagraphElement>("budget-error");
 const formTitle = getElement<HTMLHeadingElement>("form-title");
 const expenseForm = getElement<HTMLFormElement>("expense-form");
@@ -79,6 +85,9 @@ const shelf = loadShelf(localStorage);
 
 // The open book's tracker; it changes when another book is opened
 let tracker: ExpenseTracker = shelf.current().tracker;
+
+// True while the budget form is open to change a budget that is already set
+let editingBudget = false;
 
 // What the book name form is doing: a union of exact values, or null when hidden
 let bookFormMode: "new" | "rename" | null = null;
@@ -123,6 +132,7 @@ function renderBooks(): void {
 function openCurrentBook(): void {
   tracker = shelf.current().tracker;
   stopEditing(); // an expense from the old book must not stay in the form
+  editingBudget = false; // nor an open budget form
   fillBudgetForm();
   renderBooks();
   render();
@@ -183,23 +193,31 @@ function selectedFilterCategory(): Category | "All" {
   return isCategory(value) ? value : "All";
 }
 
-/** Updates the budget card: the period, spent, budget, remaining and warning. */
+/**
+ * Updates the budget card. With no budget, only the form shows.
+ * With a budget, the totals and the Edit and Remove buttons show, and the
+ * form only opens while the budget is being edited.
+ */
 function renderBudget(): void {
   const budget = tracker.getBudget();
 
-  // With no budget, show only the heading and the form
+  // The form shows when there is no budget yet, or while editing one
+  budgetForm.hidden = budget !== null && !editingBudget;
+  budgetSubmitButton.textContent = budget === null ? "Set budget" : "Save changes";
+  cancelBudgetButton.hidden = !editingBudget;
+  // Edit and Remove show only when a budget is set and the form is closed
+  budgetActions.hidden = budget === null || editingBudget;
+
   if (budget === null) {
     budgetTitle.textContent = "No budget set";
     budgetStats.hidden = true;
     budgetWarning.hidden = true;
-    removeBudgetButton.hidden = true;
     return;
   }
 
   // After the null check above, TypeScript knows budget is a Budget here
   budgetTitle.textContent = `Budget: ${periodLabel(budget.startDate, budget.endDate)}`;
   budgetStats.hidden = false;
-  removeBudgetButton.hidden = false;
   spentText.textContent = formatCents(tracker.spentInBudget());
   budgetText.textContent = formatCents(budget.amountCents);
   remainingText.textContent = formatCents(tracker.remaining());
@@ -335,9 +353,29 @@ function createExpenseItem(expense: Expense): HTMLLIElement {
   return item;
 }
 
+/**
+ * Describes what the filters are showing, like "(December 2026, all categories)"
+ * or "(all months, Food)".
+ * @returns the description, in brackets
+ */
+function filterLabel(): string {
+  let monthPart = "all months";
+  if (filterMonth.value !== "") {
+    const [year, month] = filterMonth.value.split("-").map(Number); // "2026-12" -> 2026, 12
+    monthPart = monthTitle(year, month);
+  }
+  const category = selectedFilterCategory();
+  const categoryPart = category === "All" ? "all categories" : category;
+  return `(${monthPart}, ${categoryPart})`;
+}
+
 /** Redraws the list, the category bars and the budget card. */
 function render(): void {
   const list = tracker.filter(filterMonth.value, selectedFilterCategory());
+
+  // Say what the filters are showing, so totals are never mistaken for everything
+  barsFilter.textContent = filterLabel();
+  listFilter.textContent = filterLabel();
 
   expenseList.replaceChildren(...list.map(createExpenseItem));
   emptyMessage.hidden = list.length > 0;
@@ -447,14 +485,32 @@ budgetForm.addEventListener("submit", (event) => {
   }
 
   tracker.setBudget({ amountCents, startDate, endDate });
+  editingBudget = false; // close the form
   showMessage(budgetError, "");
   save();
+  render();
+});
+
+// Open the form to change the budget
+editBudgetButton.addEventListener("click", () => {
+  editingBudget = true;
+  fillBudgetForm(); // start from the saved values
+  render();
+  budgetAmountInput.focus();
+});
+
+// Close the form without saving, putting the saved values back
+cancelBudgetButton.addEventListener("click", () => {
+  editingBudget = false;
+  showMessage(budgetError, "");
+  fillBudgetForm();
   render();
 });
 
 // Remove the budget completely
 removeBudgetButton.addEventListener("click", () => {
   tracker.setBudget(null);
+  editingBudget = false;
   showMessage(budgetError, "");
   save();
   fillBudgetForm();

@@ -46,6 +46,11 @@
           <p>Remaining<strong id="remaining">₦0.00</strong></p>
         </div>
         <p id="budget-warning" class="warning" hidden></p>
+        <!-- Shown when a budget is set and the form is closed -->
+        <div id="budget-actions" class="row" hidden>
+          <button id="edit-budget" type="button" class="secondary">Edit budget</button>
+          <button id="remove-budget" type="button" class="danger">Remove budget</button>
+        </div>
         <form id="budget-form" class="row">
           <label>
             Budget (₦)
@@ -63,8 +68,8 @@
               <input id="budget-end" type="text" inputmode="numeric" placeholder="DD/MM/YYYY" maxlength="10" />
             </span>
           </label>
-          <button type="submit">Set budget</button>
-          <button id="remove-budget" type="button" class="secondary" hidden>Remove budget</button>
+          <button id="budget-submit" type="submit">Set budget</button>
+          <button id="cancel-budget" type="button" class="secondary" hidden>Cancel</button>
         </form>
         <!-- Shows the period in words while the user types, so they can check it -->
         <p id="budget-preview" class="preview"></p>
@@ -119,13 +124,13 @@
 
       <!-- Spending per category, drawn as simple bars -->
       <section class="card">
-        <h2>Spending by category</h2>
+        <h2>Spending by category <span id="bars-filter" class="muted"></span></h2>
         <div id="category-bars"></div>
       </section>
 
       <!-- The list of expenses that match the filters -->
       <section class="card">
-        <h2>Expenses <span id="list-total" class="muted"></span></h2>
+        <h2>Expenses <span id="list-filter" class="muted"></span> <span id="list-total" class="muted"></span></h2>
         <p id="empty-message" class="muted">No expenses to show.</p>
         <ul id="expense-list"></ul>
         <div class="row">
